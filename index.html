@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Control Asistencia – SENERCOM</title>
+  <meta name="description" content="Control de Asistencia a Actividades - SENERCOM Limitada">
+  <meta name="theme-color" content="#003B49">
+  <link rel="manifest" href="manifest.json">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Control Asistencia">
+
+  <!-- Google API client -->
+  <script src="https://apis.google.com/js/api.js"></script>
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <!-- jsPDF para generación de PDF en el navegador -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    :root {
+      --azul: #003B49;
+      --naranja: #CF4520;
+      --azul-claro: #005f70;
+      --fondo: #f5f7f8;
+      --borde: #d0d7db;
+      --texto: #1a2426;
+      --texto-sec: #4a6068;
+      --blanco: #ffffff;
+      --verde: #2e7d32;
+      --rojo: #c62828;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: var(--fondo); color: var(--texto); }
+
+    /* ── Encabezado ── */
+    .app-header {
+      background: var(--azul);
+      color: white;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    #logo-header { width: 42px; height: 42px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+    .header-title { font-size: 15px; font-weight: 600; line-height: 1.2; }
+    .header-sub { font-size: 11px; opacity: 0.75; }
+
+    /* ── Navegación por pasos ── */
+    .stepper {
+      display: flex;
+      background: var(--azul-claro);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .stepper::-webkit-scrollbar { display: none; }
+    .step-btn {
+      flex: 1; min-width: 70px;
+      padding: 9px 6px;
+      background: transparent;
+      border: none;
+      color: rgba(255,255,255,0.6);
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.2s;
+      border-bottom: 3px solid transparent;
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .step-btn.active { color: white; border-bottom-color: var(--naranja); }
+    .step-icon { font-size: 16px; }
+
+    /* ── Contenido principal ── */
+    .main { padding: 16px; max-width: 900px; margin: 0 auto; }
+    .section { display: none; }
+    .section.visible { display: block; }
+
+    /* ── Tarjeta formulario ── */
+    .card {
+      background: var(--blanco);
+      border-radius: 12px;
+      border: 1px solid var(--borde);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--azul);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--naranja);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .card-title::before { content: attr(data-icon); font-size: 16px; }
+
+    /* ── Campos ── */
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: var(--texto-sec); margin-bottom: 4px; }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--borde);
+      border-radius: 8px;
+      font-size: 15px;
+      color: var(--texto);
+      background: var(--blanco);
+      transition: border-color 0.2s;
+      -webkit-appearance: none;
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--azul); }
+    .field textarea { resize: vertical; min-height: 70px; }
+    .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+    /* ── Lista de asistentes (y líder) ── */
+    .asistente-card {
+      background: var(--fondo);
+      border-radius: 10px;
+      border: 1.5px solid var(--borde);
+      margin-bottom: 10px;
+      overflow: hidden;
+    }
+    .asistente-card.lider { border-color: var(--naranja); background: #fff8f5; }
+    .asistente-header { display: flex; align-items: center; padding: 12px 14px; gap: 12px; cursor: pointer; }
+    .asistente-num {
+      width: 28px; height: 28px;
+      background: var(--azul); color: white; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 700; flex-shrink: 0;
+    }
+    .asistente-num.lider-num { background: var(--naranja); }
+    .asistente-num.firmado { background: var(--verde); }
+    .asistente-info { flex: 1; }
+    .asistente-nombre { font-size: 14px; font-weight: 600; }
+    .asistente-rut { font-size: 12px; color: var(--texto-sec); }
+    .asistente-estado { font-size: 11px; font-weight: 600; }
+    .asistente-estado.firmado { color: var(--verde); }
+    .asistente-estado.pendiente { color: var(--naranja); }
+    .asistente-body { padding: 0 14px 14px; }
+    .asistente-body.hidden { display: none; }
+
+    /* ── Canvas de firma ── */
+    .firma-container {
+      background: white; border-radius: 8px; border: 2px dashed var(--borde);
+      position: relative; touch-action: none; margin-top: 8px;
+    }
+    .firma-container canvas { display: block; width: 100%; height: 140px; border-radius: 6px; cursor: crosshair; touch-action: none; }
+    .firma-label {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      font-size: 13px; color: #bbb; pointer-events: none; text-align: center; transition: opacity 0.2s;
+    }
+    .firma-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-sm { padding: 8px 14px; border-radius: 7px; font-size: 13px; font-weight: 600; border: none; cursor: pointer; transition: all 0.15s; }
+    .btn-sm:active { transform: scale(0.97); }
+    .btn-limpiar { background: var(--fondo); color: var(--texto-sec); border: 1.5px solid var(--borde); }
+    .btn-confirmar { background: var(--azul); color: white; flex: 1; }
+
+    /* ── Botón agregar asistente ── */
+    .btn-agregar {
+      width: 100%; padding: 13px; background: var(--fondo); border: 2px dashed var(--borde);
+      border-radius: 10px; color: var(--azul); font-size: 14px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 6px; transition: all 0.15s;
+    }
+    .btn-agregar:hover { background: #e8eff2; border-color: var(--azul); }
+
+    /* ── Botones de acción principal ── */
+    .btn-primary {
+      width: 100%; padding: 15px; background: var(--azul); color: white; border: none;
+      border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.15s; margin-top: 8px;
+    }
+    .btn-primary:active { transform: scale(0.98); background: var(--azul-claro); }
+    .btn-naranja { background: var(--naranja); }
+    .btn-naranja:active { background: #b03918; }
+    .btn-secondary {
+      width: 100%; padding: 13px; background: transparent; color: var(--azul); border: 2px solid var(--azul);
+      border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; transition: all 0.15s;
+    }
+    .btn-secondary:active { background: #e6f0f3; }
+
+    /* ── Resumen ── */
+    .resumen-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--fondo); font-size: 14px; }
+    .resumen-row:last-child { border-bottom: none; }
+    .resumen-label { color: var(--texto-sec); }
+    .resumen-valor { font-weight: 600; color: var(--texto); text-align: right; max-width: 60%; }
+
+    .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
+    .badge-verde { background: #e8f5e9; color: var(--verde); }
+
+    /* ── Estado de subida ── */
+    .upload-status { padding: 20px; text-align: center; border-radius: 12px; margin-bottom: 14px; }
+    .upload-icon { font-size: 48px; margin-bottom: 10px; }
+    .upload-msg { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .upload-sub { font-size: 13px; color: var(--texto-sec); }
+    .upload-status.success { background: #e8f5e9; }
+    .upload-status.error { background: #ffebee; }
+    .upload-status.pending { background: #fff8e1; }
+    .upload-status.loading { background: #e3f2fd; }
+
+    .info-box { background: #e6f0f3; border-left: 4px solid var(--azul); padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 13px; color: var(--azul); margin-bottom: 12px; line-height: 1.5; }
+    .drive-input { font-size: 13px !important; }
+
+    /* ── Toast ── */
+    #toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: #1a2426; color: white; padding: 12px 20px; border-radius: 10px;
+      font-size: 14px; font-weight: 500; z-index: 9999; transition: transform 0.3s; max-width: 320px; text-align: center;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.success { background: var(--verde); }
+    #toast.error { background: var(--rojo); }
+
+    #offline-badge { display: none; background: var(--naranja); color: white; text-align: center; font-size: 12px; padding: 6px; font-weight: 600; }
+    body.offline #offline-badge { display: block; }
+  </style>
+</head>
+<body>
+  <div id="offline-badge">📵 Sin conexión — el registro se guardará para sincronizar luego</div>
+
+  <header class="app-header">
+    <div id="logo-header">
+      <svg width="42" height="42" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="21" cy="21" r="21" fill="#CF4520"/>
+        <rect x="6" y="19" width="30" height="1" fill="rgba(255,255,255,0.4)"/>
+        <text x="21" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="7.5" fill="white" letter-spacing="0.5">SENER</text>
+        <text x="21" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="7.5" fill="white" letter-spacing="0.5">COM</text>
+      </svg>
+    </div>
+    <div style="flex:1">
+      <div class="header-title">Control Asistencia</div>
+      <div class="header-sub">SENERCOM Limitada</div>
+    </div>
+    <button onclick="forzarActualizacion()" title="Limpiar caché y actualizar" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;">🔄 Actualizar</button>
+  </header>
+
+  <nav class="stepper" id="stepper">
+    <button class="step-btn active" onclick="irAPaso(0)" id="tab0">
+      <span class="step-icon">📋</span><span>Actividad</span>
+    </button>
+    <button class="step-btn" onclick="irAPaso(1)" id="tab1">
+      <span class="step-icon">✍️</span><span>Firmas</span>
+    </button>
+    <button class="step-btn" onclick="irAPaso(2)" id="tab2">
+      <span class="step-icon">☁️</span><span>Guardar</span>
+    </button>
+  </nav>
+
+  <div class="main">
+
+    <!-- PASO 1: DATOS DE LA ACTIVIDAD -->
+    <div class="section visible" id="paso0">
+      <div class="card">
+        <div class="card-title" data-icon="📌">Datos de la actividad</div>
+        <div class="field">
+          <label>Actividad *</label>
+          <input type="text" id="actividad" placeholder="Ej: Capacitación uso de EPP" autocomplete="off">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Fecha *</label>
+            <input type="date" id="fecha">
+          </div>
+          <div class="field">
+            <label>Lugar</label>
+            <input type="text" id="lugar" placeholder="Ej: Sala de reuniones">
+          </div>
+        </div>
+        <div class="field-row-3">
+          <div class="field">
+            <label>Hora desde</label>
+            <input type="time" id="hora_inicio">
+          </div>
+          <div class="field">
+            <label>Hora hasta</label>
+            <input type="time" id="hora_termino">
+          </div>
+          <div class="field">
+            <label>Total horas</label>
+            <input type="text" id="total_horas" placeholder="Ej: 2" inputmode="decimal">
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" data-icon="📦">Contenido de la actividad</div>
+        <div class="field">
+          <label>Material entregado</label>
+          <input type="text" id="material" placeholder="Ej: Folleto, EPP, manual">
+        </div>
+        <div class="field">
+          <label>Contenidos tratados</label>
+          <textarea id="contenidos" placeholder="Describa los contenidos tratados en la actividad..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn-primary" onclick="validarPaso0()">Continuar → Firmas</button>
+    </div>
+
+    <!-- PASO 2: LÍDER Y ASISTENTES -->
+    <div class="section" id="paso1">
+      <div class="info-box">Primero registre quién lidera la actividad, luego agregue a cada asistente con su firma.</div>
+
+      <div class="card" style="padding:0; border:none; background:transparent;">
+        <div id="lider-container"></div>
+      </div>
+
+      <div class="card-title" data-icon="👥" style="margin-top:18px;">Asistentes</div>
+      <div id="lista-asistentes"></div>
+
+      <button class="btn-agregar" onclick="agregarAsistente()">
+        <span style="font-size:20px;">+</span> Agregar asistente
+      </button>
+
+      <div style="margin-top:16px; display:flex; gap:10px;">
+        <button class="btn-secondary" style="flex:1" onclick="irAPaso(0)">← Volver</button>
+        <button class="btn-primary" style="flex:2; margin-top:0" onclick="validarFirmas()">Revisar y guardar →</button>
+      </div>
+    </div>
+
+    <!-- PASO 3: GUARDAR -->
+    <div class="section" id="paso2">
+      <div id="resumen-container">
+        <div class="card">
+          <div class="card-title" data-icon="📄">Resumen del registro</div>
+          <div id="resumen-body"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" data-icon="☁️">Subir a Google Drive</div>
+          <div class="info-box">El registro se guardará como PDF en la carpeta de SENERCOM en Drive.</div>
+
+          <div class="field">
+            <label>ID de carpeta Google Drive</label>
+            <input type="text" id="drive-folder-id" class="drive-input" placeholder="ID de carpeta" value="1CPA2GuFpl2SIK04BJELh-DqaSHVhPtOA">
+          </div>
+
+          <button class="btn-primary btn-naranja" id="btn-subir" onclick="iniciarSubida()">
+            <span id="btn-subir-text">🔐 Autorizar y guardar en Drive</span>
+          </button>
+          <button class="btn-secondary" onclick="guardarLocalSolo()">📄 Solo guardar PDF local</button>
+        </div>
+      </div>
+
+      <div id="resultado-container" style="display:none;"></div>
+    </div>
+
+  </div><!-- /main -->
+
+  <div id="toast"></div>
+
+  <!-- SCRIPTS -->
+  <script>
+  // ═══════════════════════════════════════════════════════
+  //  DATOS GLOBALES
+  // ═══════════════════════════════════════════════════════
+  let pasoActual = 0;
+  let asistentes = [];
+  let lider = { nombre: '', firma: null, firmado: false, abierto: true };
+
+  const GOOGLE_CLIENT_ID = '72369192874-rgv4vqjl243p39fv0dntkl5a4m13s8k6.apps.googleusercontent.com';
+  const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+  let tokenCliente = null;
+  let accessToken = null;
+
+  // ═══════════════════════════════════════════════════════
+  //  INICIALIZACIÓN
+  // ═══════════════════════════════════════════════════════
+  document.addEventListener('DOMContentLoaded', () => {
+    const hoy = new Date();
+    document.getElementById('fecha').value = hoy.toISOString().split('T')[0];
+    const hh = String(hoy.getHours()).padStart(2,'0');
+    const mm = String(hoy.getMinutes()).padStart(2,'0');
+    document.getElementById('hora_inicio').value = `${hh}:${mm}`;
+
+    cargarDesdeStorage();
+    renderLider();
+
+    window.addEventListener('offline', () => document.body.classList.add('offline'));
+    window.addEventListener('online', () => document.body.classList.remove('offline'));
+    if (!navigator.onLine) document.body.classList.add('offline');
+
+    // Calcular total horas automáticamente
+    document.getElementById('hora_inicio').addEventListener('change', calcularHoras);
+    document.getElementById('hora_termino').addEventListener('change', calcularHoras);
+  });
+
+  function calcularHoras() {
+    const hi = document.getElementById('hora_inicio').value;
+    const ht = document.getElementById('hora_termino').value;
+    if (hi && ht) {
+      const [h1, m1] = hi.split(':').map(Number);
+      const [h2, m2] = ht.split(':').map(Number);
+      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
+      if (diff < 0) diff += 24 * 60;
+      const horas = (diff / 60).toFixed(1);
+      document.getElementById('total_horas').value = horas;
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  NAVEGACIÓN POR PASOS
+  // ═══════════════════════════════════════════════════════
+  function irAPaso(n) {
+    document.getElementById(`paso${pasoActual}`).classList.remove('visible');
+    document.getElementById(`tab${pasoActual}`).classList.remove('active');
+    pasoActual = n;
+    document.getElementById(`paso${n}`).classList.add('visible');
+    document.getElementById(`tab${n}`).classList.add('active');
+    window.scrollTo(0, 0);
+    guardarEnStorage();
+    if (n === 2) construirResumen();
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  VALIDACIÓN PASO 0
+  // ═══════════════════════════════════════════════════════
+  function validarPaso0() {
+    const actividad = document.getElementById('actividad').value.trim();
+    const fecha = document.getElementById('fecha').value;
+    if (!actividad) { toast('Complete el campo Actividad', 'error'); return; }
+    if (!fecha) { toast('Seleccione la fecha', 'error'); return; }
+    irAPaso(1);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  LÍDER DE LA ACTIVIDAD
+  // ═══════════════════════════════════════════════════════
+  function renderLider() {
+    const cont = document.getElementById('lider-container');
+    cont.innerHTML = `
+      <div class="asistente-card lider" id="lider-card">
+        <div class="asistente-header" onclick="toggleLider()">
+          <div class="asistente-num lider-num ${lider.firmado ? 'firmado' : ''}">L</div>
+          <div class="asistente-info">
+            <div class="asistente-nombre">${lider.nombre || 'Quien lidera la actividad'}</div>
+            <div class="asistente-rut">${lider.nombre ? 'Responsable de la actividad' : 'Sin registrar'}</div>
+          </div>
+          <div class="asistente-estado ${lider.firmado ? 'firmado' : 'pendiente'}">${lider.firmado ? '✓ Firmado' : 'Pendiente'}</div>
+        </div>
+        <div class="asistente-body ${lider.abierto ? '' : 'hidden'}" id="lider-body">
+          <div class="field">
+            <label>Nombre completo de quien lidera *</label>
+            <input type="text" placeholder="Nombre y apellido" value="${lider.nombre}" oninput="actualizarLider('nombre', this.value)" style="font-size:16px;">
+          </div>
+          <div style="margin-top:4px; margin-bottom:6px; font-size:12px; font-weight:600; color:var(--texto-sec);">FIRMA DEL RESPONSABLE *</div>
+          <div class="firma-container" id="fc-lider">
+            <canvas id="canvas-lider" height="140"></canvas>
+            ${!lider.firma ? '<div class="firma-label">Firme aquí con el dedo</div>' : ''}
+          </div>
+          <div class="firma-actions">
+            <button class="btn-sm btn-limpiar" onclick="limpiarFirmaLider()">🗑 Limpiar</button>
+            <button class="btn-sm btn-confirmar" onclick="confirmarFirmaLider()">✓ Confirmar firma</button>
+          </div>
+        </div>
+      </div>
+    `;
+    iniciarCanvasFirma('lider', (dataUrl) => { lider.firmaTemp = dataUrl; });
+    if (lider.firma) {
+      const canvas = document.getElementById('canvas-lider');
+      const img = new Image();
+      img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
+      img.src = lider.firma;
+    }
+  }
+
+  function toggleLider() {
+    lider.abierto = !lider.abierto;
+    document.getElementById('lider-body').classList.toggle('hidden', !lider.abierto);
+  }
+
+  function actualizarLider(campo, valor) {
+    lider[campo] = valor;
+    const nombreEl = document.querySelector('#lider-card .asistente-nombre');
+    if (nombreEl) nombreEl.textContent = valor || 'Quien lidera la actividad';
+  }
+
+  function limpiarFirmaLider() {
+    const canvas = document.getElementById('canvas-lider');
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    lider.firma = null;
+    lider.firmado = false;
+    const label = canvas.parentElement.querySelector('.firma-label');
+    if (label) label.style.opacity = '1';
+    renderLider();
+  }
+
+  function confirmarFirmaLider() {
+    if (!lider.nombre.trim()) { toast('Ingrese el nombre de quien lidera', 'error'); return; }
+    const canvasOrig = document.getElementById('canvas-lider');
+    const ctx = canvasOrig.getContext('2d');
+    const data = ctx.getImageData(0, 0, canvasOrig.width, canvasOrig.height).data;
+    const tieneTrazos = data.some(v => v !== 0);
+    if (!tieneTrazos) { toast('Por favor firme en el espacio indicado', 'error'); return; }
+    const canvasBlanco = document.createElement('canvas');
+    canvasBlanco.width = canvasOrig.width;
+    canvasBlanco.height = canvasOrig.height;
+    const ctxB = canvasBlanco.getContext('2d');
+    ctxB.fillStyle = '#ffffff';
+    ctxB.fillRect(0, 0, canvasBlanco.width, canvasBlanco.height);
+    ctxB.drawImage(canvasOrig, 0, 0);
+    lider.firma = canvasBlanco.toDataURL('image/png');
+    lider.firmado = true;
+    lider.abierto = false;
+    renderLider();
+    toast('✓ Firma de responsable confirmada', 'success');
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  ASISTENTES
+  // ═══════════════════════════════════════════════════════
+  function agregarAsistente() {
+    const id = Date.now();
+    asistentes.push({ id, nombre: '', rut: '', cargo: '', firma: null, firmado: false, abierto: true });
+    renderAsistentes();
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('.asistente-nombre-input');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    }, 100);
+  }
+
+  function renderAsistentes() {
+    const cont = document.getElementById('lista-asistentes');
+    cont.innerHTML = '';
+    asistentes.forEach((a, idx) => {
+      const div = document.createElement('div');
+      div.className = 'asistente-card';
+      div.id = `asistente-card-${a.id}`;
+      div.innerHTML = `
+        <div class="asistente-header" onclick="toggleAsistente(${a.id})">
+          <div class="asistente-num ${a.firmado ? 'firmado' : ''}">${idx + 1}</div>
+          <div class="asistente-info">
+            <div class="asistente-nombre">${a.nombre || 'Asistente ' + (idx + 1)}</div>
+            <div class="asistente-rut">${a.rut || 'RUT no ingresado'}</div>
+          </div>
+          <div class="asistente-estado ${a.firmado ? 'firmado' : 'pendiente'}">${a.firmado ? '✓ Firmado' : 'Pendiente'}</div>
+        </div>
+        <div class="asistente-body ${a.abierto ? '' : 'hidden'}" id="body-${a.id}">
+          <div class="field">
+            <label>Nombre completo *</label>
+            <input type="text" class="asistente-nombre-input" placeholder="Nombre y apellido" value="${a.nombre}" oninput="actualizarAsistente(${a.id}, 'nombre', this.value)" style="font-size:16px;">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label>RUT *</label>
+              <input type="text" placeholder="12.345.678-9" value="${a.rut}" oninput="actualizarAsistente(${a.id}, 'rut', this.value)" style="font-size:16px;">
+            </div>
+            <div class="field">
+              <label>Cargo</label>
+              <input type="text" placeholder="Ej: Electricista" value="${a.cargo}" oninput="actualizarAsistente(${a.id}, 'cargo', this.value)" style="font-size:16px;">
+            </div>
+          </div>
+          <div style="margin-top:4px; margin-bottom:6px; font-size:12px; font-weight:600; color:var(--texto-sec);">FIRMA *</div>
+          <div class="firma-container" id="fc-${a.id}">
+            <canvas id="canvas-${a.id}" height="140"></canvas>
+            ${!a.firma ? '<div class="firma-label">Firme aquí con el dedo</div>' : ''}
+          </div>
+          <div class="firma-actions">
+            <button class="btn-sm btn-limpiar" onclick="limpiarFirma(${a.id})">🗑 Limpiar</button>
+            <button class="btn-sm btn-confirmar" onclick="confirmarFirma(${a.id})">✓ Confirmar firma</button>
+            <button class="btn-sm btn-limpiar" style="color:var(--rojo);border-color:#ffcdd2;" onclick="eliminarAsistente(${a.id})">✕</button>
+          </div>
+        </div>
+      `;
+      cont.appendChild(div);
+      iniciarCanvasFirma(a.id, (dataUrl) => { a.firmaTemp = dataUrl; });
+      if (a.firma) {
+        const canvas = document.getElementById(`canvas-${a.id}`);
+        const img = new Image();
+        img.onload = () => canvas.getContext('2d').drawImage(img, 0, 0);
+        img.src = a.firma;
+      }
+    });
+  }
+
+  function toggleAsistente(id) {
+    const a = asistentes.find(x => x.id === id);
+    if (a) {
+      a.abierto = !a.abierto;
+      document.getElementById(`body-${id}`).classList.toggle('hidden', !a.abierto);
+    }
+  }
+
+  function actualizarAsistente(id, campo, valor) {
+    const a = asistentes.find(x => x.id === id);
+    if (a) a[campo] = valor;
+    const header = document.querySelector(`#asistente-card-${id} .asistente-nombre`);
+    const subheader = document.querySelector(`#asistente-card-${id} .asistente-rut`);
+    if (campo === 'nombre' && header) header.textContent = valor || 'Asistente';
+    if (campo === 'rut' && subheader) subheader.textContent = valor || 'RUT no ingresado';
+  }
+
+  function eliminarAsistente(id) {
+    asistentes = asistentes.filter(x => x.id !== id);
+    renderAsistentes();
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  CANVAS DE FIRMA (genérico, usado por líder y asistentes)
+  // ═══════════════════════════════════════════════════════
+  function iniciarCanvasFirma(id, onTrazo) {
+    const canvas = document.getElementById(`canvas-${id}`);
+    if (!canvas) return;
+    const container = document.getElementById(`fc-${id}`);
+    canvas.width = container.offsetWidth || 300;
+    canvas.height = 140;
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = '#003B49';
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    let drawing = false;
+    let trazos = 0;
+
+    const getPos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      if (e.touches) {
+        return { x: (e.touches[0].clientX - rect.left) * scaleX, y: (e.touches[0].clientY - rect.top) * scaleY };
+      }
+      return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
+    };
+
+    const start = (e) => {
+      e.preventDefault();
+      drawing = true;
+      const pos = getPos(e);
+      ctx.beginPath();
+      ctx.moveTo(pos.x, pos.y);
+      const label = canvas.parentElement.querySelector('.firma-label');
+      if (label) label.style.opacity = '0';
+    };
+    const draw = (e) => {
+      if (!drawing) return;
+      e.preventDefault();
+      const pos = getPos(e);
+      ctx.lineTo(pos.x, pos.y);
+      ctx.stroke();
+      trazos++;
+    };
+    const end = () => {
+      if (!drawing) return;
+      drawing = false;
+      ctx.closePath();
+      if (trazos > 2 && onTrazo) onTrazo(canvas.toDataURL('image/png'));
+    };
+
+    canvas.addEventListener('mousedown', start);
+    canvas.addEventListener('mousemove', draw);
+    canvas.addEventListener('mouseup', end);
+    canvas.addEventListener('touchstart', start, { passive: false });
+    canvas.addEventListener('touchmove', draw, { passive: false });
+    canvas.addEventListener('touchend', end);
+  }
+
+  function limpiarFirma(id) {
+    const canvas = document.getElementById(`canvas-${id}`);
+    canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
+    const a = asistentes.find(x => x.id === id);
+    if (a) { a.firma = null; a.firmaTemp = null; a.firmado = false; }
+    const label = canvas.parentElement.querySelector('.firma-label');
+    if (label) label.style.opacity = '1';
+  }
+
+  function confirmarFirma(id) {
+    const a = asistentes.find(x => x.id === id);
+    if (!a) return;
+    if (!a.nombre.trim()) { toast('Ingrese el nombre del asistente', 'error'); return; }
+    if (!a.rut.trim()) { toast('Ingrese el RUT del asistente', 'error'); return; }
+    const canvasOrig = document.getElementById(`canvas-${id}`);
+    const ctx = canvasOrig.getContext('2d');
+    const data = ctx.getImageData(0, 0, canvasOrig.width, canvasOrig.height).data;
+    const tieneTrazos = data.some(v => v !== 0);
+    if (!tieneTrazos) { toast('Por favor firme en el espacio indicado', 'error'); return; }
+    const canvasBlanco = document.createElement('canvas');
+    canvasBlanco.width = canvasOrig.width;
+    canvasBlanco.height = canvasOrig.height;
+    const ctxB = canvasBlanco.getContext('2d');
+    ctxB.fillStyle = '#ffffff';
+    ctxB.fillRect(0, 0, canvasBlanco.width, canvasBlanco.height);
+    ctxB.drawImage(canvasOrig, 0, 0);
+    a.firma = canvasBlanco.toDataURL('image/png');
+    a.firmado = true;
+    a.abierto = false;
+    renderAsistentes();
+    toast('✓ Firma confirmada', 'success');
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  VALIDAR FIRMAS
+  // ═══════════════════════════════════════════════════════
+  function validarFirmas() {
+    if (!lider.firmado) { toast('Falta registrar la firma de quien lidera', 'error'); return; }
+    if (asistentes.length === 0) { toast('Agregue al menos un asistente', 'error'); return; }
+    const sinFirmar = asistentes.filter(a => !a.firmado);
+    if (sinFirmar.length > 0) { toast(`${sinFirmar.length} asistente(s) sin confirmar firma`, 'error'); return; }
+    irAPaso(2);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  RESUMEN
+  // ═══════════════════════════════════════════════════════
+  function construirResumen() {
+    const fecha = document.getElementById('fecha').value;
+    const fechaFmt = fecha ? new Date(fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) : '-';
+
+    document.getElementById('resumen-body').innerHTML = `
+      <div class="resumen-row"><span class="resumen-label">Actividad</span><span class="resumen-valor">${document.getElementById('actividad').value}</span></div>
+      <div class="resumen-row"><span class="resumen-label">Fecha</span><span class="resumen-valor">${fechaFmt}</span></div>
+      <div class="resumen-row"><span class="resumen-label">Lugar</span><span class="resumen-valor">${document.getElementById('lugar').value || '-'}</span></div>
+      <div class="resumen-row"><span class="resumen-label">Lidera</span><span class="resumen-valor"><span class="badge badge-verde">✓ ${lider.nombre}</span></span></div>
+      <div class="resumen-row"><span class="resumen-label">Asistentes</span><span class="resumen-valor"><span class="badge badge-verde">✓ ${asistentes.filter(a=>a.firmado).length} con firma</span></span></div>
+    `;
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  GENERAR PDF DEL REGISTRO
+  // ═══════════════════════════════════════════════════════
+  async function generarPDF() {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+
+    const PW = 215.9, PH = 279.4, ML = 12, MR = 12;
+    const W = PW - ML - MR;
+    const AZUL = [0, 59, 73], NARANJA = [207, 69, 32], AZULCL = [0, 95, 112];
+    const GRIS = [245, 247, 248], BORDE = [208, 215, 219], TEXTO = [26, 36, 38], TEXTSEC = [74, 96, 104];
+
+    let y = 0;
+
+    const trunc = (str, maxW, fs) => {
+      if (!str) return '';
+      doc.setFontSize(fs);
+      while (str.length > 1 && doc.getTextWidth(str) > maxW) str = str.slice(0, -1);
+      return str;
+    };
+
+    const celda = (label, valor, x, w, cy, h = 10) => {
+      doc.setFillColor(248, 250, 251);
+      doc.rect(x, cy, w, h, 'F');
+      doc.setDrawColor(...BORDE);
+      doc.setLineWidth(0.2);
+      doc.rect(x, cy, w, h, 'S');
+      doc.setFillColor(230, 238, 241);
+      doc.rect(x, cy, w, 4, 'F');
+      doc.setFontSize(6);
+      doc.setTextColor(...TEXTSEC);
+      doc.setFont('helvetica', 'bold');
+      doc.text(label.toUpperCase(), x + 1.5, cy + 3);
+      doc.setFontSize(8.5);
+      doc.setTextColor(...TEXTO);
+      doc.setFont('helvetica', 'normal');
+      doc.text(trunc(valor || '', w - 3, 8.5), x + 1.5, cy + h - 2.5);
+    };
+
+    // ── Cabecera ──
+    doc.setFillColor(...AZUL);
+    doc.rect(0, 0, PW, 22, 'F');
+    doc.setFillColor(...NARANJA);
+    doc.rect(0, 22, PW, 1.5, 'F');
+    doc.setFillColor(...NARANJA);
+    doc.circle(PW - 18, 11, 8, 'F');
+    doc.setFontSize(7);
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.text('SNR', PW - 18, 12.5, { align: 'center' });
+    doc.setFontSize(14);
+    doc.text('CONTROL ASISTENCIA ACTIVIDADES', ML, 10);
+    doc.setFontSize(8);
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(200, 220, 225);
+    doc.text('SENERCOM LIMITADA  |  FOR-RHH-014', ML, 17);
+
+    y = 26;
+
+    // ── Datos de la actividad ──
+    doc.setFillColor(...AZUL);
+    doc.rect(ML, y, W, 6, 'F');
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    doc.text('DATOS DE LA ACTIVIDAD', ML + 2, y + 4.2);
+    y += 7;
+
+    const fecha = document.getElementById('fecha').value;
+    const fechaFmt = fecha ? new Date(fecha + 'T12:00:00').toLocaleDateString('es-CL') : '';
+
+    celda('Actividad', document.getElementById('actividad').value, ML, W, y, 10);
+    y += 11;
+
+    const c4 = W / 4;
+    celda('Fecha', fechaFmt, ML, c4, y);
+    celda('Hora desde', document.getElementById('hora_inicio').value, ML + c4, c4, y);
+    celda('Hora hasta', document.getElementById('hora_termino').value, ML + c4 * 2, c4, y);
+    celda('Total horas', document.getElementById('total_horas').value, ML + c4 * 3, c4, y);
+    y += 11;
+
+    const c2 = W / 2;
+    celda('Lugar', document.getElementById('lugar').value, ML, c2, y);
+    celda('Lidera', lider.nombre, ML + c2, c2, y);
+    y += 11;
+
+    celda('Material entregado', document.getElementById('material').value, ML, W, y, 9);
+    y += 10;
+    celda('Contenidos tratados', document.getElementById('contenidos').value, ML, W, y, 13);
+    y += 14;
+
+    // ── Firma del líder ──
+    y += 2;
+    doc.setFillColor(...AZUL);
+    doc.rect(ML, y, W, 6, 'F');
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    doc.text('RESPONSABLE DE LA ACTIVIDAD', ML + 2, y + 4.2);
+    y += 7;
+
+    const colNomLider = W * 0.65;
+    const colFirmaLider = W - colNomLider;
+    doc.setFillColor(248, 250, 251);
+    doc.rect(ML, y, colNomLider, 18, 'F');
+    doc.setDrawColor(...BORDE);
+    doc.setLineWidth(0.2);
+    doc.rect(ML, y, colNomLider, 18, 'S');
+    doc.setFontSize(6);
+    doc.setTextColor(...TEXTSEC);
+    doc.setFont('helvetica', 'bold');
+    doc.text('NOMBRE', ML + 2, y + 5);
+    doc.setFontSize(10);
+    doc.setTextColor(...TEXTO);
+    doc.setFont('helvetica', 'normal');
+    doc.text(trunc(lider.nombre, colNomLider - 4, 10), ML + 2, y + 13);
+
+    doc.rect(ML + colNomLider, y, colFirmaLider, 18, 'S');
+    if (lider.firma) {
+      try { doc.addImage(lider.firma, 'PNG', ML + colNomLider + 1, y + 1, colFirmaLider - 2, 16); } catch(e) {}
+    }
+    y += 22;
+
+    // ── Tabla de asistentes ──
+    doc.setFillColor(...AZUL);
+    doc.rect(ML, y, W, 6, 'F');
+    doc.setFontSize(7.5);
+    doc.setFont('helvetica', 'bold');
+    doc.setTextColor(255, 255, 255);
+    doc.text('REGISTRO DE ASISTENTES', ML + 2, y + 4.2);
+    y += 7;
+
+    const tCols = [8, 60, 35, 40, 0];
+    tCols[4] = W - tCols.slice(0,4).reduce((a,b) => a+b, 0);
+    const tHeaders = ['N°', 'Nombre y Apellido', 'RUT', 'Cargo', 'Firma'];
+    const rowHT = 17;
+
+    let xh = ML;
+    tHeaders.forEach((h, i) => {
+      doc.setFillColor(...AZULCL);
+      doc.rect(xh, y, tCols[i], 6, 'F');
+      doc.setFontSize(6.5);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(255, 255, 255);
+      doc.text(h, xh + tCols[i] / 2, y + 4.2, { align: 'center' });
+      xh += tCols[i];
+    });
+    y += 6;
+
+    const filasPorPagina = 12;
+    let filaEnPagina = 0;
+    const filasTotal = Math.max(asistentes.length, 5);
+
+    for (let i = 0; i < filasTotal; i++) {
+      if (filaEnPagina >= filasPorPagina) {
+        doc.addPage();
+        y = 20;
+        filaEnPagina = 0;
+        xh = ML;
+        tHeaders.forEach((h, ci) => {
+          doc.setFillColor(...AZULCL);
+          doc.rect(xh, y, tCols[ci], 6, 'F');
+          doc.setFontSize(6.5);
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(255, 255, 255);
+          doc.text(h, xh + tCols[ci] / 2, y + 4.2, { align: 'center' });
+          xh += tCols[ci];
+        });
+        y += 6;
+      }
+
+      const a = asistentes[i];
+      const bg = i % 2 === 0 ? [255, 255, 255] : [248, 250, 251];
+      doc.setFillColor(...bg);
+      doc.rect(ML, y, W, rowHT, 'F');
+      doc.setDrawColor(...BORDE);
+      doc.setLineWidth(0.15);
+      doc.rect(ML, y, W, rowHT, 'S');
+
+      let xc = ML;
+      tCols.forEach((w, ci) => {
+        doc.setDrawColor(...BORDE);
+        doc.setLineWidth(0.15);
+        doc.rect(xc, y, w, rowHT, 'S');
+        if (ci === 0) {
+          doc.setFontSize(9);
+          doc.setFont('helvetica', 'bold');
+          doc.setTextColor(...AZUL);
+          doc.text(String(i + 1), xc + w / 2, y + rowHT / 2 + 1, { align: 'center' });
+        } else if (a) {
+          doc.setFontSize(7);
+          doc.setFont('helvetica', 'normal');
+          doc.setTextColor(...TEXTO);
+          if (ci === 1) doc.text(trunc(a.nombre || '', w - 2, 7), xc + 1.5, y + 5);
+          if (ci === 2) doc.text(trunc(a.rut || '', w - 2, 7), xc + 1.5, y + 5);
+          if (ci === 3) doc.text(trunc(a.cargo || '', w - 2, 7), xc + 1.5, y + 5);
+          if (ci === 4 && a.firma) {
+            try { doc.addImage(a.firma, 'PNG', xc + 1, y + 1, w - 2, rowHT - 2); } catch(e) {}
+          }
+        }
+        xc += w;
+      });
+      y += rowHT;
+      filaEnPagina++;
+    }
+
+    // ── Pie ──
+    y += 6;
+    if (y > PH - 30) { doc.addPage(); y = 20; }
+    doc.setFillColor(...GRIS);
+    doc.rect(ML, y, W, 12, 'F');
+    doc.setDrawColor(...BORDE);
+    doc.setLineWidth(0.2);
+    doc.rect(ML, y, W, 12, 'S');
+    doc.setFontSize(6.5);
+    doc.setFont('helvetica', 'italic');
+    doc.setTextColor(...TEXTSEC);
+    doc.text('FOR-RHH-014 Control Asistencia Actividades Rev. 0', PW / 2, y + 5, { align: 'center' });
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(...AZUL);
+    doc.text(`Generado: ${new Date().toLocaleString('es-CL')}  |  SENERCOM Limitada`, PW / 2, y + 10, { align: 'center' });
+
+    return doc;
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  GOOGLE DRIVE
+  // ═══════════════════════════════════════════════════════
+  function iniciarSubida() {
+    if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID === 'TU_GOOGLE_CLIENT_ID_AQUI') {
+      mostrarInstruccionesConfig();
+      return;
+    }
+    if (!accessToken) {
+      autorizarDrive();
+    } else {
+      subirArchivo();
+    }
+  }
+
+  function autorizarDrive() {
+    mostrarEstado('loading', '🔑 Autorizando con Google...', 'Se abrirá una ventana de Google para dar permiso');
+    tokenCliente = google.accounts.oauth2.initTokenClient({
+      client_id: GOOGLE_CLIENT_ID,
+      scope: SCOPES,
+      callback: (resp) => {
+        if (resp.error) {
+          mostrarEstado('error', '✗ Error de autorización', resp.error);
+          return;
+        }
+        accessToken = resp.access_token;
+        subirArchivo();
+      }
+    });
+    tokenCliente.requestAccessToken();
+  }
+
+  async function subirArchivo() {
+    mostrarEstado('loading', '⏳ Generando PDF...', 'Espere mientras se procesa el registro');
+    try {
+      const doc = await generarPDF();
+      const fecha = document.getElementById('fecha').value.replace(/-/g, '');
+      const actividad = document.getElementById('actividad').value.replace(/[^a-zA-Z0-9áéíóúñ ]/g, '').substring(0, 30);
+      const nombre = `Asistencia_${fecha}_${actividad}.pdf`;
+      const folderId = document.getElementById('drive-folder-id').value.trim();
+
+      mostrarEstado('loading', '☁️ Subiendo a Google Drive...', `Archivo: ${nombre}`);
+
+      const pdfBlob = doc.output('blob');
+      const metadata = { name: nombre, parents: [folderId], mimeType: 'application/pdf' };
+      const form = new FormData();
+      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+      form.append('file', pdfBlob);
+
+      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: form
+      });
+
+      if (!res.ok) throw new Error(`Error ${res.status}: ${await res.text()}`);
+      const data = await res.json();
+
+      doc.save(nombre);
+      mostrarResultadoExito(nombre, data.id);
+      limpiarStorage();
+
+    } catch (err) {
+      console.error(err);
+      mostrarEstado('error', '✗ Error al subir', err.message || 'Intente nuevamente');
+    }
+  }
+
+  function mostrarInstruccionesConfig() {
+    document.getElementById('resultado-container').style.display = 'block';
+    document.getElementById('resumen-container').style.display = 'none';
+    document.getElementById('resultado-container').innerHTML = `
+      <div class="upload-status pending">
+        <div class="upload-icon">⚙️</div>
+        <div class="upload-msg">Configuración requerida</div>
+        <div class="upload-sub">Para subir automáticamente a Drive configure el Client ID de Google.</div>
+      </div>
+      <button class="btn-primary" onclick="guardarLocalSolo()">📄 Guardar PDF en este dispositivo</button>
+      <button class="btn-secondary" onclick="mostrarResumen()">← Volver</button>
+    `;
+  }
+
+  async function guardarLocalSolo() {
+    try {
+      mostrarEstado('loading', '⏳ Generando PDF...', 'Espere un momento');
+      const doc = await generarPDF();
+      const fecha = document.getElementById('fecha').value.replace(/-/g, '');
+      const actividad = document.getElementById('actividad').value.replace(/[^a-zA-Z0-9]/g, '').substring(0, 20);
+      const nombre = `Asistencia_${fecha}_${actividad}.pdf`;
+      doc.save(nombre);
+      mostrarResultadoLocal(nombre);
+    } catch (err) {
+      mostrarEstado('error', '✗ Error', err.message);
+    }
+  }
+
+  function mostrarEstado(tipo, msg, sub) {
+    document.getElementById('resultado-container').style.display = 'block';
+    document.getElementById('resumen-container').style.display = 'none';
+    const iconos = { loading: '⏳', success: '✅', error: '❌', pending: '⚠️' };
+    const botonEscape = (tipo === 'error' || tipo === 'loading') ? `
+      <button class="btn-secondary" style="margin-top:14px;" onclick="mostrarResumen()">← Volver</button>` : '';
+    document.getElementById('resultado-container').innerHTML = `
+      <div class="upload-status ${tipo}">
+        <div class="upload-icon">${iconos[tipo]}</div>
+        <div class="upload-msg">${msg}</div>
+        <div class="upload-sub">${sub}</div>
+      </div>
+      ${botonEscape}
+    `;
+  }
+
+  function mostrarResultadoExito(nombre, fileId) {
+    document.getElementById('resultado-container').style.display = 'block';
+    document.getElementById('resumen-container').style.display = 'none';
+    document.getElementById('resultado-container').innerHTML = `
+      <div class="upload-status success">
+        <div class="upload-icon">✅</div>
+        <div class="upload-msg">¡Registro guardado en Drive!</div>
+        <div class="upload-sub">Archivo: ${nombre}</div>
+      </div>
+      <div class="card">
+        <div class="resumen-row"><span class="resumen-label">Ubicación</span><span class="resumen-valor">Google Drive / SENERCOM</span></div>
+        <div class="resumen-row"><span class="resumen-label">Archivo</span><span class="resumen-valor" style="font-size:12px">${nombre}</span></div>
+        <div class="resumen-row"><span class="resumen-label">Copia local</span><span class="resumen-valor"><span class="badge badge-verde">✓ Descargada</span></span></div>
+      </div>
+      <button class="btn-primary" style="background:var(--azul-claro);margin-top:8px;" onclick="volverAFirmas()">✍️ Agregar más asistentes</button>
+      <button class="btn-primary btn-naranja" style="margin-top:8px;" onclick="nuevaActividad()">+ Nueva actividad</button>
+    `;
+  }
+
+  function mostrarResultadoLocal(nombre) {
+    document.getElementById('resultado-container').style.display = 'block';
+    document.getElementById('resumen-container').style.display = 'none';
+    document.getElementById('resultado-container').innerHTML = `
+      <div class="upload-status success">
+        <div class="upload-icon">📄</div>
+        <div class="upload-msg">PDF guardado correctamente</div>
+        <div class="upload-sub">${nombre}</div>
+      </div>
+      <div class="info-box" style="margin-top:12px;">Puede agregar más asistentes o iniciar una nueva actividad.</div>
+      <button class="btn-primary" style="background:var(--azul-claro);margin-top:8px;" onclick="volverAFirmas()">✍️ Agregar más asistentes</button>
+      <button class="btn-primary btn-naranja" style="margin-top:8px;" onclick="nuevaActividad()">+ Nueva actividad</button>
+    `;
+  }
+
+  function mostrarResumen() {
+    document.getElementById('resultado-container').style.display = 'none';
+    document.getElementById('resumen-container').style.display = 'block';
+  }
+
+  function volverAFirmas() {
+    document.getElementById('resultado-container').style.display = 'none';
+    document.getElementById('resumen-container').style.display = 'block';
+    irAPaso(1);
+    window.scrollTo(0, 0);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  NUEVA ACTIVIDAD / RESETEAR
+  // ═══════════════════════════════════════════════════════
+  function nuevaActividad() {
+    try {
+      asistentes = [];
+      lider = { nombre: '', firma: null, firmado: false, abierto: true };
+      accessToken = null;
+
+      ['actividad','lugar','material','contenidos'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+
+      const hoy = new Date();
+      document.getElementById('fecha').value = hoy.toISOString().split('T')[0];
+      const hh = String(hoy.getHours()).padStart(2,'0');
+      const mm = String(hoy.getMinutes()).padStart(2,'0');
+      document.getElementById('hora_inicio').value = `${hh}:${mm}`;
+      document.getElementById('hora_termino').value = '';
+      document.getElementById('total_horas').value = '';
+
+      renderLider();
+      renderAsistentes();
+
+      document.getElementById('resultado-container').style.display = 'none';
+      document.getElementById('resumen-container').style.display = 'block';
+
+      limpiarStorage();
+      irAPaso(0);
+      window.scrollTo(0, 0);
+      toast('✓ Nueva actividad lista', 'success');
+    } catch(err) {
+      console.error('Error en nuevaActividad:', err);
+      limpiarStorage();
+      window.location.reload();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  PERSISTENCIA LOCAL (modo offline)
+  // ═══════════════════════════════════════════════════════
+  function guardarEnStorage() {
+    try {
+      const estado = {
+        actividad: document.getElementById('actividad').value,
+        fecha: document.getElementById('fecha').value,
+        lugar: document.getElementById('lugar').value,
+        hora_inicio: document.getElementById('hora_inicio').value,
+        hora_termino: document.getElementById('hora_termino').value,
+        total_horas: document.getElementById('total_horas').value,
+        material: document.getElementById('material').value,
+        contenidos: document.getElementById('contenidos').value,
+        lider: { ...lider, firmaTemp: undefined },
+        asistentes: asistentes.map(a => ({ ...a, firmaTemp: undefined }))
+      };
+      localStorage.setItem('senercom_asistencia', JSON.stringify(estado));
+    } catch(e) {}
+  }
+
+  function cargarDesdeStorage() {
+    try {
+      const raw = localStorage.getItem('senercom_asistencia');
+      if (!raw) return;
+      const e = JSON.parse(raw);
+      if (e.actividad) document.getElementById('actividad').value = e.actividad;
+      if (e.fecha) document.getElementById('fecha').value = e.fecha;
+      if (e.lugar) document.getElementById('lugar').value = e.lugar;
+      if (e.hora_inicio) document.getElementById('hora_inicio').value = e.hora_inicio;
+      if (e.hora_termino) document.getElementById('hora_termino').value = e.hora_termino;
+      if (e.total_horas) document.getElementById('total_horas').value = e.total_horas;
+      if (e.material) document.getElementById('material').value = e.material;
+      if (e.contenidos) document.getElementById('contenidos').value = e.contenidos;
+      if (e.lider) lider = e.lider;
+      if (e.asistentes && e.asistentes.length) asistentes = e.asistentes;
+    } catch(e) {}
+  }
+
+  function limpiarStorage() {
+    try { localStorage.removeItem('senercom_asistencia'); } catch(e) {}
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  TOAST
+  // ═══════════════════════════════════════════════════════
+  let _toastTimer = null;
+  function toast(msg, tipo) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.className = 'show' + (tipo ? ' ' + tipo : '');
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => { el.className = ''; }, 3000);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  FORZAR ACTUALIZACIÓN / LIMPIAR CACHÉ
+  // ═══════════════════════════════════════════════════════
+  async function forzarActualizacion() {
+    try {
+      if ('caches' in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      if ('serviceWorker' in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      limpiarStorage();
+    } catch(e) {
+      console.warn('Error limpiando caché:', e);
+    }
+    window.location.reload(true);
+  }
+
+  // ═══════════════════════════════════════════════════════
+  //  SERVICE WORKER (PWA offline)
+  // ═══════════════════════════════════════════════════════
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  </script>
+</body>
+</html>

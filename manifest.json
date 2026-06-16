@@ -1,0 +1,13 @@
+{
+  "name": "Control Asistencia – SENERCOM",
+  "short_name": "Control Asistencia",
+  "description": "Control de Asistencia a Actividades SENERCOM Limitada",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#003B49",
+  "theme_color": "#003B49",
+  "orientation": "portrait-primary",
+  "icons": [],
+  "categories": ["productivity", "utilities"],
+  "lang": "es-CL"
+}
