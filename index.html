@@ -221,23 +221,36 @@
 
     #offline-badge { display: none; background: var(--naranja); color: white; text-align: center; font-size: 12px; padding: 6px; font-weight: 600; }
     body.offline #offline-badge { display: block; }
+      /* ===== Estilo tipo Defontana (como Compras, Inventario, EPP, Rendición y RDI; 3-dic-2026) ===== */
+    :root{--durazno:#FBC3AE;--durazno-2:#FDE3D8;--gris-f:#F3F4F6;--gris-b:#E5E7EB;--gris-t:#6B7280;}
+    html, body{background:var(--gris-f);}
+    .app-header{background:#fff;color:var(--azul);border-bottom:1px solid var(--gris-b);box-shadow:none;}
+    .header-title{color:var(--azul);}
+    .header-sub{color:var(--gris-t);opacity:1;}
+    .app-header button{background:#fff!important;border:1px solid var(--naranja)!important;color:var(--naranja)!important;}
+    .logo-header-img{height:38px;width:auto;flex-shrink:0;}
+    .stepper{background:#fff;border-bottom:1px solid var(--gris-b);}
+    .step-btn{color:var(--gris-t);}
+    .step-btn.active{background:var(--durazno-2);color:var(--naranja);border-bottom-color:var(--naranja);font-weight:600;}
+    .step-btn.done{color:var(--azul);}
+    .card{border:none;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+    .card-title{text-transform:none;letter-spacing:0;font-size:15px;border-bottom:1px solid var(--gris-b);padding-bottom:8px;}
+    .btn-primary{background:var(--naranja);border-radius:22px;}
+    .btn-primary:active{background:#B23A1A;}
+    .btn-secondary{color:var(--naranja);border-color:var(--naranja);border-radius:22px;}
+    input:focus, select:focus, textarea:focus{border-color:var(--naranja)!important;box-shadow:0 0 0 2px var(--durazno-2);outline:none;}
+    table th{background:var(--durazno);color:var(--azul);}
+    .gate-card{border-top:4px solid var(--naranja);box-shadow:0 1px 3px rgba(0,0,0,.08);}
   </style>
 </head>
 <body>
   <div id="offline-badge">📵 Sin conexión — el registro se guardará para sincronizar luego</div>
 
   <header class="app-header">
-    <div id="logo-header">
-      <svg width="42" height="42" viewBox="0 0 42 42" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="21" cy="21" r="21" fill="#CF4520"/>
-        <rect x="6" y="19" width="30" height="1" fill="rgba(255,255,255,0.4)"/>
-        <text x="21" y="16" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="7.5" fill="white" letter-spacing="0.5">SENER</text>
-        <text x="21" y="27" text-anchor="middle" font-family="Arial,sans-serif" font-weight="bold" font-size="7.5" fill="white" letter-spacing="0.5">COM</text>
-      </svg>
-    </div>
+    <img class="logo-header-img" src="logo.png" alt="SENERCOM">
     <div style="flex:1">
-      <div class="header-title">Control Asistencia</div>
-      <div class="header-sub">SENERCOM Limitada</div>
+      <div class="header-title">Control Asistencia a Actividades</div>
+      <div class="header-sub">FOR-RRH-014 REV 0 · SENERCOM Limitada</div>
     </div>
     <button onclick="forzarActualizacion()" title="Limpiar caché y actualizar" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;">🔄 Actualizar</button>
   </header>

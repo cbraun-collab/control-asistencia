@@ -1,4 +1,4 @@
-const CACHE = 'senercom-asistencia-v1';
+const CACHE = 'senercom-asistencia-v2';
 const ARCHIVOS = [
   './',
   './index.html',
