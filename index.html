@@ -261,7 +261,7 @@
     <img class="logo-header-img" src="logo.png" alt="SENERCOM">
     <div style="flex:1">
       <div class="header-title">Control Asistencia a Actividades</div>
-      <div class="header-sub">PWA-RRH-004 REV 0 · 03-12-2026 · FOR-RRH-014</div>
+      <div class="header-sub">PWA-RRH-004 REV 1 · 05-12-2026 · FOR-RRH-014</div>
     </div>
     <button onclick="forzarActualizacion()" title="Limpiar caché y actualizar" style="background:rgba(255,255,255,0.15);border:1px solid rgba(255,255,255,0.3);color:white;border-radius:7px;padding:6px 10px;font-size:12px;cursor:pointer;">🔄 Actualizar</button>
   </header>
@@ -287,6 +287,36 @@
         <div class="field">
           <label>Actividad *</label>
           <input type="text" id="actividad" placeholder="Ej: Capacitación uso de EPP" autocomplete="off">
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label>Área *</label>
+            <select id="area" onchange="alCambiarArea()">
+              <option value="">Seleccione…</option>
+              <option value="PREVENCION">Prevención de Riesgos</option>
+              <option value="EMPRESA">Empresa (Administración y RRHH)</option>
+              <option value="INGENIERIA">Ingeniería</option>
+              <option value="OBRA">Obra (capacitación en una obra)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Tipo de actividad *</label>
+            <select id="tipo" onchange="alCambiarTipo()">
+              <option value="">Seleccione…</option>
+              <option>Capacitación</option>
+              <option>Charla de seguridad</option>
+              <option>Inducción</option>
+              <option>Reunión</option>
+              <option>Simulacro</option>
+              <option>Capacitación de operación (entrega de obra)</option>
+              <option>Otra</option>
+            </select>
+          </div>
+        </div>
+        <div class="field" id="campo-obra" style="display:none;">
+          <label>Código de la obra *</label>
+          <input type="text" id="obra" placeholder="Ej: 431-001-O26-MA" autocomplete="off" style="text-transform:uppercase">
+          <div class="info-box" style="margin-top:6px;font-size:12px;">Se guarda en la carpeta de la obra: 02 - EJECUCIÓN PROYECTO / 09 - PROTOCOLOS DE ENTREGA / CAPACITACIONES Y ASISTENCIA. Úsalo, por ejemplo, para la capacitación al personal del mandante al entregar la obra (red de incendio, tableros, CCTV…).</div>
         </div>
         <div class="field-row">
           <div class="field">
@@ -360,15 +390,10 @@
 
         <div class="card">
           <div class="card-title" data-icon="☁️">Subir a Google Drive</div>
-          <div class="info-box">El registro se guardará como PDF en la carpeta de SENERCOM en Drive.</div>
-
-          <div class="field">
-            <label>ID de carpeta Google Drive</label>
-            <input type="text" id="drive-folder-id" class="drive-input" placeholder="ID de carpeta" value="1CPA2GuFpl2SIK04BJELh-DqaSHVhPtOA">
-          </div>
+          <div class="info-box" id="destino-info">El registro se guardará como PDF en la carpeta del área y quedará anotado en el registro de actividades.</div>
 
           <button class="btn-primary btn-naranja" id="btn-subir" onclick="iniciarSubida()">
-            <span id="btn-subir-text">🔐 Autorizar y guardar en Drive</span>
+            <span id="btn-subir-text">🔐 Autorizar y guardar</span>
           </button>
           <button class="btn-secondary" onclick="guardarLocalSolo()">📄 Solo guardar PDF local</button>
         </div>
@@ -402,7 +427,23 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', verificarLpdp); else verificarLpdp();
 
   // Código ISO de la app y del formato (listado maestro FOR-SGC-005)
-  const CODIGO_APP = 'PWA-RRH-004', CODIGO_FORMATO = 'FOR-RRH-014', REV_APP = '0', FECHA_REV_APP = '03-12-2026';
+  const CODIGO_APP = 'PWA-RRH-004', CODIGO_FORMATO = 'FOR-RRH-014', REV_APP = '1', FECHA_REV_APP = '05-12-2026', REV_FORMATO = '0';
+  // Backend «carpeta buzón» (Apps Script de la cuenta dueña): guarda en la carpeta del área u obra y anota el registro.
+  const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbwpbQKVvQv8pBnegHL71ow9-prHSMs0PCNH8oSRmFMKCjQFkoXG_UtVlegnZcGF_OJ30w/exec';
+  const NOMBRE_AREA = { PREVENCION: 'Prevención de Riesgos', EMPRESA: 'Empresa (Administración y RRHH)', INGENIERIA: 'Ingeniería', OBRA: 'Obra' };
+  let actividadId = nuevoId();
+  function nuevoId() { return (crypto.randomUUID ? crypto.randomUUID() : (Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12))); }
+  function alCambiarArea() {
+    const area = document.getElementById('area').value;
+    document.getElementById('campo-obra').style.display = area === 'OBRA' ? 'block' : 'none';
+  }
+  function alCambiarTipo() {
+    if (document.getElementById('tipo').value === 'Capacitación de operación (entrega de obra)') {
+      document.getElementById('area').value = 'OBRA';
+      alCambiarArea();
+    }
+  }
+  function codigoObra() { return document.getElementById('obra').value.trim().toUpperCase().replace(/\s+/g, ''); }
   // ═══════════════════════════════════════════════════════
   //  DATOS GLOBALES
   // ═══════════════════════════════════════════════════════
@@ -411,7 +452,7 @@
   let lider = { nombre: '', firma: null, firmado: false, abierto: true };
 
   const GOOGLE_CLIENT_ID = '72369192874-rgv4vqjl243p39fv0dntkl5a4m13s8k6.apps.googleusercontent.com';
-  const SCOPES = 'https://www.googleapis.com/auth/drive.file';
+  const SCOPES = 'openid email'; // solo para verificar quién guarda; el archivo lo sube el backend
   let tokenCliente = null;
   let accessToken = null;
 
@@ -472,6 +513,11 @@
     const fecha = document.getElementById('fecha').value;
     if (!actividad) { toast('Complete el campo Actividad', 'error'); return; }
     if (!fecha) { toast('Seleccione la fecha', 'error'); return; }
+    if (!document.getElementById('area').value) { toast('Seleccione el área', 'error'); return; }
+    if (!document.getElementById('tipo').value) { toast('Seleccione el tipo de actividad', 'error'); return; }
+    if (document.getElementById('area').value === 'OBRA' && !/^\d{3}-\d{3}-[OA]\d{2}-[A-Z]{2,4}(-\d{3})?$/.test(codigoObra())) {
+      toast('Código de obra no válido (ej: 431-001-O26-MA)', 'error'); return;
+    }
     irAPaso(1);
   }
 
@@ -755,11 +801,17 @@
   //  RESUMEN
   // ═══════════════════════════════════════════════════════
   function construirResumen() {
+    const areaSel = document.getElementById('area').value;
+    document.getElementById('destino-info').textContent = areaSel === 'OBRA'
+      ? 'El PDF se guardará en la carpeta de la obra ' + codigoObra() + ' (09 - PROTOCOLOS DE ENTREGA / CAPACITACIONES Y ASISTENCIA) y quedará en el registro de actividades.'
+      : 'El PDF se guardará en la carpeta de ' + (NOMBRE_AREA[areaSel] || 'el área') + ' (por año y mes) y quedará en el registro de actividades.';
     const fecha = document.getElementById('fecha').value;
     const fechaFmt = fecha ? new Date(fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', year:'numeric', month:'long', day:'numeric' }) : '-';
 
     document.getElementById('resumen-body').innerHTML = `
       <div class="resumen-row"><span class="resumen-label">Actividad</span><span class="resumen-valor">${document.getElementById('actividad').value}</span></div>
+      <div class="resumen-row"><span class="resumen-label">Área</span><span class="resumen-valor">${NOMBRE_AREA[document.getElementById('area').value] || '-'}${document.getElementById('area').value === 'OBRA' ? ' ' + codigoObra() : ''}</span></div>
+      <div class="resumen-row"><span class="resumen-label">Tipo</span><span class="resumen-valor">${document.getElementById('tipo').value || '-'}</span></div>
       <div class="resumen-row"><span class="resumen-label">Fecha</span><span class="resumen-valor">${fechaFmt}</span></div>
       <div class="resumen-row"><span class="resumen-label">Lugar</span><span class="resumen-valor">${document.getElementById('lugar').value || '-'}</span></div>
       <div class="resumen-row"><span class="resumen-label">Lidera</span><span class="resumen-valor"><span class="badge badge-verde">✓ ${lider.nombre}</span></span></div>
@@ -831,7 +883,7 @@
     doc.setFontSize(8);
     doc.setFont('helvetica', 'bold');
     doc.setTextColor(...NARANJA);
-    doc.text(CODIGO_FORMATO + '  REV ' + REV_APP, PW - MR, 8, { align: 'right' });
+    doc.text(CODIGO_FORMATO + '  REV ' + REV_FORMATO, PW - MR, 8, { align: 'right' });
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...TEXTSEC);
     doc.text(CODIGO_APP + '  REV ' + REV_APP + '  ' + FECHA_REV_APP, PW - MR, 13, { align: 'right' });
@@ -851,6 +903,12 @@
     const fechaFmt = fecha ? new Date(fecha + 'T12:00:00').toLocaleDateString('es-CL') : '';
 
     celda('Actividad', document.getElementById('actividad').value, ML, W, y, 10);
+    y += 11;
+
+    const c3 = W / 3, areaPdf = document.getElementById('area').value;
+    celda('Área', NOMBRE_AREA[areaPdf] || '', ML, c3, y);
+    celda('Tipo', document.getElementById('tipo').value, ML + c3, c3, y);
+    celda('Obra', areaPdf === 'OBRA' ? codigoObra() : '-', ML + c3 * 2, c3, y);
     y += 11;
 
     const c4 = W / 4;
@@ -1036,39 +1094,45 @@
     tokenCliente.requestAccessToken();
   }
 
+  // Envía el PDF al backend (no se reintenta solo: si falla, el error queda en pantalla y se vuelve a presionar).
   async function subirArchivo() {
+    const btn = document.getElementById('btn-subir');
+    if (btn) btn.disabled = true;
     mostrarEstado('loading', '⏳ Generando PDF...', 'Espere mientras se procesa el registro');
     try {
       const doc = await generarPDF();
-      const fecha = document.getElementById('fecha').value.replace(/-/g, '');
-      const actividad = document.getElementById('actividad').value.replace(/[^a-zA-Z0-9áéíóúñ ]/g, '').substring(0, 30);
-      const nombre = `Asistencia_${fecha}_${actividad}.pdf`;
-      const folderId = document.getElementById('drive-folder-id').value.trim();
-
-      mostrarEstado('loading', '☁️ Subiendo a Google Drive...', `Archivo: ${nombre}`);
-
-      const pdfBlob = doc.output('blob');
-      const metadata = { name: nombre, parents: [folderId], mimeType: 'application/pdf' };
-      const form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
-      form.append('file', pdfBlob);
-
-      const res = await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+      const fecha = document.getElementById('fecha').value;
+      const area = document.getElementById('area').value;
+      mostrarEstado('loading', '☁️ Guardando en Drive...', area === 'OBRA' ? 'Carpeta de la obra ' + codigoObra() : NOMBRE_AREA[area]);
+      const pdfBase64 = doc.output('datauristring').split(',')[1];
+      const res = await fetch(BACKEND_URL, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
-        body: form
+        credentials: 'omit',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          accion: 'guardar', token: accessToken, id: actividadId,
+          area: area, tipo: document.getElementById('tipo').value, obra: codigoObra(),
+          actividad: document.getElementById('actividad').value.trim(), fecha: fecha,
+          lugar: document.getElementById('lugar').value, horas: document.getElementById('total_horas').value,
+          lider: lider.nombre,
+          asistentes: asistentes.filter(a => a.firmado).map(a => ({ nombre: a.nombre, rut: a.rut, cargo: a.cargo })),
+          pdfBase64: pdfBase64
+        })
       });
-
-      if (!res.ok) throw new Error(`Error ${res.status}: ${await res.text()}`);
+      if (!res.ok) throw new Error('Error ' + res.status + ' del servidor');
       const data = await res.json();
-
-      doc.save(nombre);
-      mostrarResultadoExito(nombre, data.id);
-      limpiarStorage();
-
+      if (!data.ok) {
+        if (/autoriza|venci/i.test(data.error || '')) accessToken = null;
+        throw new Error(data.error || 'No se pudo guardar');
+      }
+      doc.save(data.nombre);
+      mostrarResultadoExito(data);
+      guardarEnStorage();
     } catch (err) {
       console.error(err);
-      mostrarEstado('error', '✗ Error al subir', err.message || 'Intente nuevamente');
+      mostrarEstado('error', '✗ No se guardó', (err.message || 'Intente nuevamente') + ' — revise y vuelva a presionar «Guardar».');
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -1116,7 +1180,8 @@
     `;
   }
 
-  function mostrarResultadoExito(nombre, fileId) {
+  function mostrarResultadoExito(r) {
+    const nombre = r.nombre;
     document.getElementById('resultado-container').style.display = 'block';
     document.getElementById('resumen-container').style.display = 'none';
     document.getElementById('resultado-container').innerHTML = `
@@ -1126,7 +1191,8 @@
         <div class="upload-sub">Archivo: ${nombre}</div>
       </div>
       <div class="card">
-        <div class="resumen-row"><span class="resumen-label">Ubicación</span><span class="resumen-valor">Google Drive / SENERCOM</span></div>
+        <div class="resumen-row"><span class="resumen-label">Ubicación</span><span class="resumen-valor" style="font-size:12px">${r.destino}${r.copias > 1 ? ' (' + r.copias + ' carpetas de la obra)' : ''}</span></div>
+        <div class="resumen-row"><span class="resumen-label">Versión</span><span class="resumen-valor">${r.version > 1 ? 'v' + r.version + ' (con los asistentes agregados)' : '1'}</span></div>
         <div class="resumen-row"><span class="resumen-label">Archivo</span><span class="resumen-valor" style="font-size:12px">${nombre}</span></div>
         <div class="resumen-row"><span class="resumen-label">Copia local</span><span class="resumen-valor"><span class="badge badge-verde">✓ Descargada</span></span></div>
       </div>
@@ -1171,7 +1237,8 @@
       lider = { nombre: '', firma: null, firmado: false, abierto: true };
       accessToken = null;
 
-      ['actividad','lugar','material','contenidos'].forEach(id => {
+      actividadId = nuevoId();
+      ['actividad','lugar','material','contenidos','area','tipo','obra'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
@@ -1184,6 +1251,7 @@
       document.getElementById('hora_termino').value = '';
       document.getElementById('total_horas').value = '';
 
+      alCambiarArea();
       renderLider();
       renderAsistentes();
 
@@ -1208,6 +1276,10 @@
     try {
       const estado = {
         actividad: document.getElementById('actividad').value,
+        actividadId: actividadId,
+        area: document.getElementById('area').value,
+        tipo: document.getElementById('tipo').value,
+        obra: document.getElementById('obra').value,
         fecha: document.getElementById('fecha').value,
         lugar: document.getElementById('lugar').value,
         hora_inicio: document.getElementById('hora_inicio').value,
@@ -1228,6 +1300,10 @@
       if (!raw) return;
       const e = JSON.parse(raw);
       if (e.actividad) document.getElementById('actividad').value = e.actividad;
+      if (e.actividadId) actividadId = e.actividadId;
+      if (e.area) { document.getElementById('area').value = e.area; alCambiarArea(); }
+      if (e.tipo) document.getElementById('tipo').value = e.tipo;
+      if (e.obra) document.getElementById('obra').value = e.obra;
       if (e.fecha) document.getElementById('fecha').value = e.fecha;
       if (e.lugar) document.getElementById('lugar').value = e.lugar;
       if (e.hora_inicio) document.getElementById('hora_inicio').value = e.hora_inicio;
